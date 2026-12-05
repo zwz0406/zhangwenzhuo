@@ -1,0 +1,106 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{geometry}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{amsmath}
+\usepackage{hyperref}
+\usepackage{float}
+
+\geometry{margin=1in}
+
+\title{Heart Failure Survival Prediction Using Clinical Records and Multi-Model Machine Learning}
+\author{Wenzhuo Zhang}
+\date{\today}
+
+\begin{document}
+
+\maketitle
+
+\begin{abstract}
+Heart failure poses a substantial clinical burden worldwide, making early risk stratification essential for patient management. Using the \texttt{heart\_failure\_clinical\_records\_dataset.csv} dataset ($n = 299$ patients, $12$ clinical features, binary target \texttt{DEATH\_EVENT}), this study performs exploratory data analysis, statistical risk factor detection, multi-model survival classification (Logistic Regression, Random Forest, Gradient Boosting, XGBoost, and a Multi-Layer Perceptron), and patient-level risk probability estimation. Results highlight follow-up duration (\texttt{time}), \texttt{serum\_creatinine}, and \texttt{ejection\_fraction} as primary risk drivers, while ensemble and linear/neural models provide complementary discriminative performance.
+\end{abstract}
+
+\section{Introduction}
+Accurate estimation of mortality risk among heart failure patients supports timely clinical intervention and resource allocation. By combining statistical hypothesis testing with supervised machine learning models, clinicians can evaluate both population-level risk factors and individual patient probabilities. Figure~\ref{fig:ai_concept} illustrates the end-to-end analytical and clinical decision-support workflow developed for this task.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.92\textwidth]{figures/ai_concept_diagram.png}
+    \caption{Conceptual workflow for heart failure survival prediction and clinical risk stratification.}
+    \label{fig:ai_concept}
+\end{figure}
+
+\section{Data Preprocessing and Methodology}
+\subsection{Dataset Overview and Missing Values}
+The dataset contains $299$ clinical records with $12$ predictor variables and the target indicator \texttt{DEATH\_EVENT} ($0$: survived during follow-up, $1$: died during follow-up). A completeness check confirms \textbf{zero missing values} across all columns.
+
+\subsection{Outlier Inspection and Feature Scaling}
+Clinical measurements such as \texttt{creatinine\_phosphokinase}, \texttt{serum\_creatinine}, and \texttt{platelets} exhibit right-skewness and clinically plausible extreme values. All $299$ records are retained so high-risk clinical cases are not discarded. Feature standardization via \texttt{StandardScaler} (fitted strictly on the training split) is applied to \textbf{Logistic Regression} and the \textbf{Multi-Layer Perceptron (MLP)} because gradient-based optimization and distance/margin geometry are sensitive to feature scales. By contrast, tree-based ensemble models (\textbf{Random Forest}, \textbf{Gradient Boosting}, and \textbf{XGBoost}) are invariant to monotonic feature scaling and are trained on unscaled features.
+
+\subsection{Evaluation Metrics}
+Using a stratified $80/20$ train-test split (\texttt{random\_state=42}), models are evaluated using Accuracy, Precision, Recall, $F_1$ score, and Area Under the ROC Curve (AUC). Precision, Recall, and $F_1$ score are defined as:
+\[
+\text{Precision} = \frac{TP}{TP + FP}, \quad
+\text{Recall} = \frac{TP}{TP + FN}, \quad
+F_1 = \frac{2 \cdot \text{Precision} \cdot \text{Recall}}{\text{Precision} + \text{Recall}}
+\]
+
+\section{Risk Factor Detection}
+Pairwise linear relationships among clinical variables and \texttt{DEATH\_EVENT} are examined via Pearson correlation (Figure~\ref{fig:corr_heatmap}), alongside group comparisons via Welch's two-sample $t$-test.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.85\textwidth]{figures/correlation_heatmap.png}
+    \caption{Pearson correlation heatmap of heart failure clinical features and \texttt{DEATH\_EVENT}.}
+    \label{fig:corr_heatmap}
+\end{figure}
+
+Based on Random Forest feature importance (Figure~\ref{fig:feat_imp}) and statistical association with survival outcomes, the top three risk factors are:
+\begin{enumerate}
+    \item \textbf{Follow-up Time (\texttt{time}):} Shorter follow-up duration is strongly associated with observed mortality events within the study window.
+    \item \textbf{Serum Creatinine (\texttt{serum\_creatinine}):} Elevated levels indicate impaired renal filtration and cardio-renal dysfunction, increasing adverse outcome risk.
+    \item \textbf{Ejection Fraction (\texttt{ejection\_fraction}):} Reduced left ventricular ejection fraction reflects diminished cardiac pumping efficiency.
+\end{enumerate}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.82\textwidth]{figures/feature_importance.png}
+    \caption{Feature importance ranking derived from the Random Forest classifier.}
+    \label{fig:feat_imp}
+\end{figure}
+
+\section{Modeling Results and Patient Probability Prediction}
+Table~\ref{tab:model_results} summarizes test-set performance across all evaluated models (update the numeric entries if you modify hyperparameters or random seeds), and Figure~\ref{fig:roc_curves} compares their ROC curves.
+
+\begin{table}[H]
+    \centering
+    \caption{Test-set classification performance across models (see console output for exact run values).}
+    \label{tab:model_results}
+    \begin{tabular}{lccccc}
+        \toprule
+        Model & Accuracy & Precision & Recall & $F_1$ & AUC \\
+        \midrule
+        Logistic Regression & -- & -- & -- & -- & -- \\
+        Random Forest & 0.8167 & 0.7857 & 0.5789 & 0.6667 & 0.8825 \\
+        Gradient Boosting & 0.8167 & 0.7500 & 0.6316 & 0.6857 & 0.8639 \\
+        XGBoost & 0.8167 & 0.8333 & 0.5263 & 0.6452 & 0.8357 \\
+        MLP (Bonus) & 0.7500 & 0.6429 & 0.4737 & 0.5455 & 0.7458 \\
+        \bottomrule
+    \end{tabular}
+\end{table}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.78\textwidth]{figures/roc_curves.png}
+    \caption{ROC curves and AUC scores across evaluated models on the test set.}
+    \label{fig:roc_curves}
+\end{figure}
+
+For individual risk demonstration, a high-risk patient profile (\texttt{age=72}, \texttt{ejection\_fraction=25}, \texttt{serum\_creatinine=2.1}, \texttt{serum\_sodium=132}, \texttt{time=45}, with anaemia and hypertension) yields elevated predicted mortality probabilities across models (e.g., $0.9250$ for Random Forest and $0.9634$ for XGBoost in the reference run), illustrating how probability outputs can flag patients for closer clinical follow-up.
+
+\section{Conclusion}
+This study establishes a reproducible pipeline for heart failure survival analysis using clinical records. Combining correlation and feature importance analysis with multi-model probability prediction provides transparent risk indicators and actionable mortality risk estimates to support clinical decision-making.
+
+\end{document}
